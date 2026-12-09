@@ -18,11 +18,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-r", "--rate", default="+0%", help="speed change, e.g. +20%%")
     ap.add_argument("-j", "--jobs", type=int, default=4, help="parallel synthesis workers")
     ap.add_argument("--chunk", type=int, default=2000, help="max characters per chunk")
+    ap.add_argument("--split", action="store_true", help="also write one MP3 per chapter")
     ap.add_argument("--version", action="version", version=__version__)
     a = ap.parse_args(argv)
     src = Path(a.input)
     out = Path(a.output) if a.output else src.with_suffix(".mp3")
     text = load_document(src)
-    build(text, out, get_backend(a.backend, a.voice, a.rate), a.jobs, a.chunk, title=src.stem)
+    build(text, out, get_backend(a.backend, a.voice, a.rate), a.jobs, a.chunk, title=src.stem, split=a.split)
     print(f"Audiobook written to {out}")
     return 0

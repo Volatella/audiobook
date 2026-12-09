@@ -27,7 +27,6 @@ def load_document(path: str | Path) -> str:
         return "\n\n".join(parts)
     text = p.read_text(encoding="utf-8", errors="replace")
     if ext == ".md":
-        text = re.sub(r"^#+\s*", "", text, flags=re.M)
         text = re.sub(r"[*_`]+", "", text)
     return text
 
@@ -84,4 +83,27 @@ def _split_long(piece: str, max_chars: int) -> list[str]:
             cur = f"{cur} {w}" if cur else w
     if cur:
         out.append(cur)
+    return out
+
+
+_HEAD = re.compile(
+    r"^\s*(?:#{1,2}\s+(?P<md>.+)|(?P<ch>(?:chapter|part|book|prologue|epilogue)\b[^\n]{0,80}))\s*$",
+    re.I | re.M,
+)
+
+
+def split_chapters(text: str) -> list[tuple[str, str]]:
+    """Return [(title, body)] using chapter-like headings; one chapter if none found."""
+    marks = list(_HEAD.finditer(text))
+    if not marks:
+        return [("Full text", re.sub(r"^#+\s*", "", text, flags=re.M))]
+    out = []
+    pre = text[: marks[0].start()].strip()
+    if pre:
+        out.append(("Introduction", pre))
+    for i, m in enumerate(marks):
+        title = (m.group("md") or m.group("ch")).strip()
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        body = re.sub(r"^#+\s*", "", text[m.end():end], flags=re.M)
+        out.append((title, title + ".\n\n" + body))
     return out
