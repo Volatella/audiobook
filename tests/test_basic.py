@@ -37,3 +37,18 @@ def test_chapters_embedded(tmp_path: Path):
                         str(tmp_path / "b.mp3")], capture_output=True, text=True)
     assert r.stdout.count("chapter") == 2 and "Chapter Two" in r.stdout
     assert len(list((tmp_path / "b").glob("*.mp3"))) == 2
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg required")
+@pytest.mark.parametrize("ext", ["m4b", "mp3"])
+def test_cover_and_m4b(tmp_path: Path, ext):
+    cover = tmp_path / "c.jpg"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=red:s=64x64",
+                    "-frames:v", "1", str(cover)], check=True)
+    doc = tmp_path / "b.txt"
+    doc.write_text("Chapter 1\n\nHello.\n\nChapter 2\n\nWorld.")
+    out = tmp_path / f"b.{ext}"
+    assert main([str(doc), "-b", "silent", "-o", str(out), "--cover", str(cover)]) == 0
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-show_streams", "-of", "csv",
+                        str(out)], capture_output=True, text=True)
+    assert "Chapter 2" in r.stdout and "video" in r.stdout and "audio" in r.stdout

@@ -21,15 +21,28 @@ def _esc(s: str) -> str:
     return re.sub(r"([=;#\\\n])", r"\\\1", s)
 
 
-def _concat(files: list[Path], listing: Path, out: Path, extra: list[str]) -> None:
+def _concat(files: list[Path], listing: Path, out: Path, meta: list[str],
+            chapters: Path | None = None, cover: Path | None = None) -> None:
     listing.write_text("".join(f"file '{f.resolve()}'\n" for f in files))
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
-                    "-i", str(listing), *extra, "-c:a", "libmp3lame", "-b:a", "64k",
-                    "-id3v2_version", "3", str(out)], check=True)
+    m4 = out.suffix.lower() in {".m4b", ".m4a"}
+    cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing)]
+    maps = ["-map", "0:a"]
+    n = 1
+    if chapters:
+        cmd += ["-i", str(chapters)]
+        maps += ["-map_metadata", str(n), "-map_chapters", str(n)]
+        n += 1
+    if cover:
+        cmd += ["-i", str(cover)]
+        maps += ["-map", f"{n}:v", "-c:v", "mjpeg", "-disposition:v", "attached_pic"]
+    codec = (["-c:a", "aac", "-b:a", "64k", "-f", "mp4"] if m4
+             else ["-c:a", "libmp3lame", "-b:a", "64k", "-id3v2_version", "3"])
+    subprocess.run(cmd + maps + meta + codec + [str(out)], check=True)
 
 
 def build(text: str, out: Path, backend: Backend, workers: int = 4, max_chars: int = 2000,
-          title: str | None = None, progress=print, split: bool = False) -> Path:
+          title: str | None = None, progress=print, split: bool = False,
+          cover: Path | None = None) -> Path:
     chapters = [(t, chunk_text(b, max_chars)) for t, b in split_chapters(text)]
     chapters = [(t, c) for t, c in chapters if c]
     if not chapters:
@@ -79,8 +92,7 @@ def build(text: str, out: Path, backend: Backend, workers: int = 4, max_chars: i
     mfile = work / "chapters.txt"
     mfile.write_text("\n".join(meta) + "\n")
     all_files = [f for fs in chap_files for f in fs]
-    _concat(all_files, work / "list.txt", out,
-            ["-i", str(mfile), "-map", "0:a", "-map_metadata", "1", "-map_chapters", "1"])
+    _concat(all_files, work / "list.txt", out, [], mfile, cover)
 
     if split:
         cdir = out.with_suffix("")
@@ -88,5 +100,5 @@ def build(text: str, out: Path, backend: Backend, workers: int = 4, max_chars: i
         for n, ((ct, _), fs) in enumerate(zip(chapters, chap_files), 1):
             name = re.sub(r"[^\w\- ]+", "", ct).strip()[:60] or "chapter"
             _concat(fs, work / f"list{n}.txt", cdir / f"{n:03d} - {name}.mp3",
-                    ["-metadata", f"title={ct}", "-metadata", f"track={n}"])
+                    ["-metadata", f"title={ct}", "-metadata", f"track={n}"], cover=cover)
     return out
