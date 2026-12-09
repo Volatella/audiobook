@@ -59,3 +59,11 @@ def test_eta_and_voices(capsys):
     assert fmt_eta(10, 1, 361) == "1:00:00"
     assert main(["--list-voices", "en"]) == 0
     assert "Neural" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not (shutil.which("espeak-ng") or shutil.which("espeak")), reason="espeak required")
+def test_system_backend(tmp_path: Path):
+    doc = tmp_path / "s.txt"
+    doc.write_text("Hello world.")
+    assert main([str(doc), "-b", "system"]) == 0
+    assert (tmp_path / "s.mp3").stat().st_size > 1000

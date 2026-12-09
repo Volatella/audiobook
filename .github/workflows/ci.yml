@@ -17,7 +17,6 @@ jobs:
       - run: xvfb-run -a python -m pytest -q
   package:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     strategy:
       matrix:
         include:
@@ -35,6 +34,12 @@ jobs:
         run: |
           pyinstaller -y --onefile --windowed --name AudiobookMaker --collect-data certifi \
             --collect-binaries imageio_ffmpeg --hidden-import audiobook.gui launcher.py
+          # smoke test: offline system voice through the packaged app
+          if [ "$RUNNER_OS" = Windows ]; then APP=dist/AudiobookMaker.exe; else APP=dist/AudiobookMaker; fi
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y espeak-ng; fi
+          printf 'Chapter 1\n\nHello from the packaged app.\n' > smoke.txt
+          "$APP" smoke.txt -b system -o smoke.mp3
+          test -s smoke.mp3
           cd dist
           if [ "$RUNNER_OS" = Windows ]; then 7z a ../${{ matrix.name }}.zip AudiobookMaker.exe
           elif [ "$RUNNER_OS" = macOS ]; then ditto -c -k --keepParent AudiobookMaker.app ../${{ matrix.name }}.zip

@@ -13,7 +13,7 @@ from tkinter import filedialog, messagebox, ttk
 from .build import build
 from .clean import normalize
 from .text import load_document
-from .tts import BACKENDS, FALLBACK_VOICES, get_backend, list_voices
+from .tts import BACKENDS, FALLBACK_VOICES, get_backend, list_voices, system_voices
 
 VOICES = FALLBACK_VOICES
 
@@ -24,6 +24,7 @@ class App(tk.Tk):
         self.title("Audiobook Maker")
         self.minsize(560, 360)
         self.q: queue.Queue = queue.Queue()
+        self.edge_voices = VOICES
         self.src, self.out, self.cover = tk.StringVar(), tk.StringVar(), tk.StringVar()
         self.backend, self.voice = tk.StringVar(value="edge"), tk.StringVar(value=VOICES[0])
         self.rate, self.fmt = tk.IntVar(value=0), tk.StringVar(value="mp3")
@@ -39,11 +40,16 @@ class App(tk.Tk):
             ttk.Button(f, text="Browse…", command=cmd).grid(row=r, column=2)
             r += 1
         ttk.Label(f, text="Engine").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(f, textvariable=self.backend, values=[b for b in BACKENDS if b != "silent"],
-                     state="readonly", width=12).grid(row=r, column=1, sticky="w", padx=6); r += 1
+        eng = ttk.Combobox(f, textvariable=self.backend, values=["edge", "system"], state="readonly", width=12)
+        eng.grid(row=r, column=1, sticky="w", padx=6)
+        eng.bind("<<ComboboxSelected>>", lambda e: self.engine_changed())
+        ttk.Label(f, text="edge = natural voices (internet) · system = offline").grid(row=r, column=1, padx=110, sticky="w")
+        r += 1
         ttk.Label(f, text="Voice").grid(row=r, column=0, sticky="w", pady=3)
         self.vbox = ttk.Combobox(f, textvariable=self.voice, values=VOICES)
-        self.vbox.grid(row=r, column=1, sticky="ew", padx=6); r += 1
+        self.vbox.grid(row=r, column=1, sticky="ew", padx=6)
+        self.prev = ttk.Button(f, text="▶ Preview", command=self.preview)
+        self.prev.grid(row=r, column=2); r += 1
         ttk.Label(f, text="Speed %").grid(row=r, column=0, sticky="w", pady=3)
         ttk.Scale(f, from_=-50, to=100, variable=self.rate,
                   command=lambda v: self.rate.set(int(float(v)))).grid(row=r, column=1, sticky="ew", padx=6)
@@ -61,6 +67,32 @@ class App(tk.Tk):
         ttk.Label(f, textvariable=self.status).grid(row=r, column=0, columnspan=3, sticky="w", pady=4)
         self.after(100, self.poll)
         threading.Thread(target=lambda: self.q.put(("voices", list_voices())), daemon=True).start()
+
+    def engine_changed(self) -> None:
+        if self.backend.get() == "system":
+            vs = system_voices()
+            self.vbox.configure(values=vs)
+            self.voice.set(vs[0] if vs else "")
+        else:
+            self.vbox.configure(values=self.edge_voices)
+            self.voice.set(self.edge_voices[0])
+
+    def make_backend(self):
+        return get_backend(self.backend.get(), self.voice.get() or None, f"{self.rate.get():+d}%")
+
+    def preview(self) -> None:
+        self.prev.state(["disabled"])
+        self.status.set("Making a preview…")
+
+        def run() -> None:
+            try:
+                import tempfile
+                out = Path(tempfile.gettempdir()) / "audiobook-preview.mp3"
+                self.make_backend().synth("Hello! This is how your audiobook will sound.", out)
+                self.q.put(("preview", str(out)))
+            except Exception as e:
+                self.q.put(("error", f"Preview failed: {e}"))
+        threading.Thread(target=run, daemon=True).start()
 
     def pick_src(self) -> None:
         p = filedialog.askopenfilename(filetypes=[("Documents", "*.txt *.md *.html *.htm *.epub *.pdf"), ("All", "*")])
@@ -100,8 +132,7 @@ class App(tk.Tk):
             text = load_document(src)
             if self.clean.get():
                 text = normalize(text)
-            be = get_backend(self.backend.get(), self.voice.get() if self.backend.get() == "edge" else None,
-                             f"{self.rate.get():+d}%")
+            be = self.make_backend()
 
             def prog(msg: str) -> None:
                 done, total = msg.split("]")[0].strip("[").split("/")
@@ -118,12 +149,19 @@ class App(tk.Tk):
             while True:
                 m = self.q.get_nowait()
                 if m[0] == "voices":
-                    self.vbox.configure(values=m[1])
+                    self.edge_voices = m[1] or VOICES
+                    if self.backend.get() == "edge":
+                        self.vbox.configure(values=self.edge_voices)
+                elif m[0] == "preview":
+                    self.prev.state(["!disabled"])
+                    self.status.set("Preview ready.")
+                    open_file(m[1])
                 elif m[0] == "progress":
                     self.bar.configure(maximum=m[2], value=m[1])
                     self.status.set(f"Speaking… {m[1]} of {m[2]} parts, {m[3]}")
                 else:
                     self.go.state(["!disabled"])
+                    self.prev.state(["!disabled"])
                     if m[0] == "done":
                         self.status.set(f"Done: {m[1]}")
                         if messagebox.askyesno("Audiobook Maker", "Audiobook ready. Play it now?"):
