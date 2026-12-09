@@ -3,6 +3,6 @@
 - [x] Phase 1: CLI — load txt/md/html/epub/pdf, chunk any length, parallel resumable TTS (edge/espeak), merge to MP3, CI + release
 - [x] Phase 2: Chapter detection → MP3 chapter markers (ID3 CHAP) and per-chapter files
 - [x] Phase 3: M4B output with chapters + cover art
-- [ ] Phase 4: Text cleanup (abbreviations, numbers, headers/footers in PDFs)
-- [ ] Phase 5: Simple web UI (upload document, download audiobook)
+- [x] Phase 4: Text cleanup (abbreviations, numbers, headers/footers in PDFs)
+- [x] Phase 5: Desktop GUI (double-click `audiobook.pyz`, pick a document, press Create)
 - [ ] Phase 6: Voice list command, per-chapter progress bar, ETA

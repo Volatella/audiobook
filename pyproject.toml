@@ -10,6 +10,7 @@ requires-python = ">=3.9"
 dependencies = ["edge-tts>=6"]
 optional-dependencies = { pdf = ["pypdf"] }
 scripts = { audiobook = "audiobook.cli:main" }
+gui-scripts = { audiobook-gui = "audiobook.gui:main" }
 
 [tool.setuptools.dynamic]
 version = { attr = "audiobook.__version__" }

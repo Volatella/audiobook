@@ -51,4 +51,4 @@ def test_cover_and_m4b(tmp_path: Path, ext):
     assert main([str(doc), "-b", "silent", "-o", str(out), "--cover", str(cover)]) == 0
     r = subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-show_streams", "-of", "csv",
                         str(out)], capture_output=True, text=True)
-    assert "Chapter 2" in r.stdout and "video" in r.stdout and "audio" in r.stdout
+    assert "Chapter two" in r.stdout and "video" in r.stdout and "audio" in r.stdout
