@@ -15,8 +15,34 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng xvfb python3-tk
       - run: pip install pytest edge-tts
       - run: xvfb-run -a python -m pytest -q
-  release:
+  package:
     needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: AudiobookMaker-Windows }
+          - { os: macos-latest, name: AudiobookMaker-macOS }
+          - { os: ubuntu-latest, name: AudiobookMaker-Linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller edge-tts imageio-ffmpeg
+      - name: Build standalone app (no Python or ffmpeg needed)
+        shell: bash
+        run: |
+          pyinstaller -y --onefile --windowed --name AudiobookMaker --collect-data certifi \
+            --collect-binaries imageio_ffmpeg --hidden-import audiobook.gui launcher.py
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then 7z a ../${{ matrix.name }}.zip AudiobookMaker.exe
+          elif [ "$RUNNER_OS" = macOS ]; then ditto -c -k --keepParent AudiobookMaker.app ../${{ matrix.name }}.zip
+          else zip ../${{ matrix.name }}.zip AudiobookMaker; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.zip" }
+  release:
+    needs: [test, package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -32,9 +58,11 @@ jobs:
         run: |
           pip install edge-tts
           python dist/audiobook.pyz README.md -o dist/sample.mp3 || python dist/audiobook.pyz README.md -b espeak -o dist/sample.mp3
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
       - name: Publish release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(python -c "import audiobook;print(audiobook.__version__)")
           TAG="v$V-build${{ github.run_number }}"
-          gh release create "$TAG" dist/audiobook.pyz dist/sample.mp3 --title "audiobook $TAG" --notes "Automated build from ${{ github.sha }}" --latest
+          gh release create "$TAG" dist/AudiobookMaker-*.zip dist/audiobook.pyz dist/sample.mp3 --title "audiobook $TAG" --notes "Download the zip for your system, unzip, and double-click AudiobookMaker. No other installs needed. Built from ${{ github.sha }}." --latest

@@ -7,7 +7,7 @@ name = "audiobook"
 dynamic = ["version"]
 description = "Turn any length of document into an audiobook"
 requires-python = ">=3.9"
-dependencies = ["edge-tts>=6"]
+dependencies = ["edge-tts>=6", "imageio-ffmpeg"]
 optional-dependencies = { pdf = ["pypdf"] }
 scripts = { audiobook = "audiobook.cli:main" }
 gui-scripts = { audiobook-gui = "audiobook.gui:main" }

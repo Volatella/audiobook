@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .ff import ffmpeg
+
 
 class Backend:
     ext = "mp3"
@@ -41,7 +43,7 @@ class EspeakBackend(Backend):
     def synth(self, text: str, out: Path) -> None:
         with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
             subprocess.run([self.exe, "-v", self.voice, "-s", self.wpm, "-w", wav.name, text], check=True)
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav.name, str(out)], check=True)
+            subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-i", wav.name, str(out)], check=True)
 
 
 class SilentBackend(Backend):
@@ -49,7 +51,7 @@ class SilentBackend(Backend):
 
     def synth(self, text: str, out: Path) -> None:
         secs = max(0.2, len(text) / 150)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                         "anullsrc=r=24000:cl=mono", "-t", f"{secs:.2f}", str(out)], check=True)
 
 
