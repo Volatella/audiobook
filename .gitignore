@@ -1,0 +1,6 @@
+__pycache__/
+*.parts/
+*.mp3
+dist/
+build/
+*.egg-info/

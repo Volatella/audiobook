@@ -1,0 +1,40 @@
+name: CI and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - run: pip install pytest edge-tts
+      - run: python -m pytest -q
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - name: Build zipapp
+        run: |
+          mkdir -p dist/app && cp -r audiobook dist/app/
+          python -m zipapp dist/app -m "audiobook.cli:main" -o dist/audiobook.pyz -p "/usr/bin/env python3"
+      - name: Build sample audiobook
+        run: |
+          pip install edge-tts
+          python dist/audiobook.pyz README.md -o dist/sample.mp3 || python dist/audiobook.pyz README.md -b espeak -o dist/sample.mp3
+      - name: Publish release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(python -c "import audiobook;print(audiobook.__version__)")
+          TAG="v$V-build${{ github.run_number }}"
+          gh release create "$TAG" dist/audiobook.pyz dist/sample.mp3 --title "audiobook $TAG" --notes "Automated build from ${{ github.sha }}" --latest

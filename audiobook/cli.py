@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from . import __version__
+from .build import build
+from .text import load_document
+from .tts import BACKENDS, get_backend
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="audiobook", description="Turn any document into an MP3 audiobook.")
+    ap.add_argument("input", help="document (.txt, .md, .html, .epub, .pdf)")
+    ap.add_argument("-o", "--output", help="output mp3 (default: <input>.mp3)")
+    ap.add_argument("-b", "--backend", choices=sorted(BACKENDS), default="edge")
+    ap.add_argument("-v", "--voice", help="voice name (e.g. en-GB-RyanNeural)")
+    ap.add_argument("-r", "--rate", default="+0%", help="speed change, e.g. +20%%")
+    ap.add_argument("-j", "--jobs", type=int, default=4, help="parallel synthesis workers")
+    ap.add_argument("--chunk", type=int, default=2000, help="max characters per chunk")
+    ap.add_argument("--version", action="version", version=__version__)
+    a = ap.parse_args(argv)
+    src = Path(a.input)
+    out = Path(a.output) if a.output else src.with_suffix(".mp3")
+    text = load_document(src)
+    build(text, out, get_backend(a.backend, a.voice, a.rate), a.jobs, a.chunk, title=src.stem)
+    print(f"Audiobook written to {out}")
+    return 0

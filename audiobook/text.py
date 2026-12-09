@@ -1,0 +1,87 @@
+"""Document loading and text chunking."""
+from __future__ import annotations
+
+import html
+import re
+from pathlib import Path
+
+
+def load_document(path: str | Path) -> str:
+    """Load text from .txt, .md, .html or .epub/.pdf (if optional libs are installed)."""
+    p = Path(path)
+    ext = p.suffix.lower()
+    if ext in {".html", ".htm"}:
+        return strip_html(p.read_text(encoding="utf-8", errors="replace"))
+    if ext == ".pdf":
+        from pypdf import PdfReader  # optional dependency
+
+        return "\n\n".join(page.extract_text() or "" for page in PdfReader(str(p)).pages)
+    if ext == ".epub":
+        import zipfile
+
+        parts = []
+        with zipfile.ZipFile(p) as z:
+            for name in sorted(z.namelist()):
+                if name.endswith((".xhtml", ".html", ".htm")):
+                    parts.append(strip_html(z.read(name).decode("utf-8", "replace")))
+        return "\n\n".join(parts)
+    text = p.read_text(encoding="utf-8", errors="replace")
+    if ext == ".md":
+        text = re.sub(r"^#+\s*", "", text, flags=re.M)
+        text = re.sub(r"[*_`]+", "", text)
+    return text
+
+
+def strip_html(s: str) -> str:
+    s = re.sub(r"(?is)<(script|style).*?</\1>", " ", s)
+    s = re.sub(r"(?i)<br\s*/?>|</p>|</h\d>|</div>", "\n\n", s)
+    return html.unescape(re.sub(r"<[^>]+>", " ", s))
+
+
+_SENT = re.compile(r"(?<=[.!?…])\s+")
+
+
+def chunk_text(text: str, max_chars: int = 2000) -> list[str]:
+    """Split text into chunks <= max_chars, breaking on paragraphs, then sentences, then words."""
+    chunks: list[str] = []
+    cur = ""
+
+    def push(piece: str) -> None:
+        nonlocal cur
+        piece = piece.strip()
+        if not piece:
+            return
+        if len(piece) > max_chars:
+            for sub in _split_long(piece, max_chars):
+                push(sub)
+            return
+        if cur and len(cur) + 1 + len(piece) > max_chars:
+            chunks.append(cur)
+            cur = piece
+        else:
+            cur = f"{cur} {piece}" if cur else piece
+
+    for para in re.split(r"\n\s*\n", text):
+        para = re.sub(r"\s+", " ", para).strip()
+        if para:
+            push(para)
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def _split_long(piece: str, max_chars: int) -> list[str]:
+    sents = _SENT.split(piece)
+    if len(sents) > 1:
+        return sents
+    words, out, cur = piece.split(" "), [], ""
+    for w in words:
+        while len(w) > max_chars:
+            out.append(w[:max_chars]); w = w[max_chars:]
+        if cur and len(cur) + 1 + len(w) > max_chars:
+            out.append(cur); cur = w
+        else:
+            cur = f"{cur} {w}" if cur else w
+    if cur:
+        out.append(cur)
+    return out
