@@ -61,3 +61,18 @@ def get_backend(name: str, voice: str | None, rate: str) -> Backend:
     if cls is SilentBackend:
         return cls()
     return cls(voice, rate) if voice else cls(rate=rate)
+
+
+FALLBACK_VOICES = ["en-US-AriaNeural", "en-US-GuyNeural", "en-US-JennyNeural", "en-GB-RyanNeural",
+                   "en-GB-SoniaNeural", "en-AU-NatashaNeural", "en-IN-NeerjaNeural"]
+
+
+def list_voices(lang: str = "") -> list[str]:
+    """Edge voice names (online); falls back to a built-in list when offline."""
+    try:
+        import edge_tts
+
+        names = sorted(v["ShortName"] for v in asyncio.run(edge_tts.list_voices()))
+    except Exception:
+        names = FALLBACK_VOICES
+    return [n for n in names if n.lower().startswith(lang.lower())]

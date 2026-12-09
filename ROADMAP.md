@@ -5,4 +5,4 @@
 - [x] Phase 3: M4B output with chapters + cover art
 - [x] Phase 4: Text cleanup (abbreviations, numbers, headers/footers in PDFs)
 - [x] Phase 5: Desktop GUI (double-click `audiobook.pyz`, pick a document, press Create)
-- [ ] Phase 6: Voice list command, per-chapter progress bar, ETA
+- [x] Phase 6: Voice list command, per-chapter progress bar, ETA

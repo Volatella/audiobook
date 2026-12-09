@@ -52,3 +52,10 @@ def test_cover_and_m4b(tmp_path: Path, ext):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-show_streams", "-of", "csv",
                         str(out)], capture_output=True, text=True)
     assert "Chapter two" in r.stdout and "video" in r.stdout and "audio" in r.stdout
+
+
+def test_eta_and_voices(capsys):
+    from audiobook.build import fmt_eta
+    assert fmt_eta(10, 1, 361) == "1:00:00"
+    assert main(["--list-voices", "en"]) == 0
+    assert "Neural" in capsys.readouterr().out

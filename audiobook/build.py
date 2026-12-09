@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -15,6 +17,12 @@ def duration(path: Path) -> float:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                         "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
     return float(r.stdout.strip())
+
+
+def fmt_eta(elapsed: float, done: int, total: int) -> str:
+    left = int(elapsed / done * (total - done)) if done else 0
+    h, rem = divmod(left, 3600)
+    return f"{h}:{rem // 60:02d}:{rem % 60:02d}"
 
 
 def _esc(s: str) -> str:
@@ -59,6 +67,8 @@ def build(text: str, out: Path, backend: Backend, workers: int = 4, max_chars: i
             jobs.append((c, f))
         chap_files.append(fs)
     done = 0
+    lock = threading.Lock()
+    t0 = time.monotonic()
 
     def job(item: tuple[str, Path]) -> None:
         nonlocal done
@@ -73,8 +83,10 @@ def build(text: str, out: Path, backend: Backend, workers: int = 4, max_chars: i
                     if attempt == 2:
                         raise
             tmp.rename(f)
-        done += 1
-        progress(f"[{done}/{len(jobs)}] chunks ready")
+        with lock:
+            done += 1
+            progress(f"[{done}/{len(jobs)}] {done * 100 // len(jobs)}% "
+                     f"ETA {fmt_eta(time.monotonic() - t0, done, len(jobs))}")
 
     with ThreadPoolExecutor(max(1, workers)) as ex:
         list(ex.map(job, jobs))
