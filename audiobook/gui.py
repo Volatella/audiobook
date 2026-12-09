@@ -13,10 +13,9 @@ from tkinter import filedialog, messagebox, ttk
 from .build import build
 from .clean import normalize
 from .text import load_document
-from .tts import BACKENDS, get_backend
+from .tts import BACKENDS, FALLBACK_VOICES, get_backend, list_voices
 
-VOICES = ["en-US-AriaNeural", "en-US-GuyNeural", "en-US-JennyNeural", "en-GB-RyanNeural",
-          "en-GB-SoniaNeural", "en-AU-NatashaNeural", "en-IN-NeerjaNeural"]
+VOICES = FALLBACK_VOICES
 
 
 class App(tk.Tk):
@@ -43,7 +42,8 @@ class App(tk.Tk):
         ttk.Combobox(f, textvariable=self.backend, values=[b for b in BACKENDS if b != "silent"],
                      state="readonly", width=12).grid(row=r, column=1, sticky="w", padx=6); r += 1
         ttk.Label(f, text="Voice").grid(row=r, column=0, sticky="w", pady=3)
-        ttk.Combobox(f, textvariable=self.voice, values=VOICES).grid(row=r, column=1, sticky="ew", padx=6); r += 1
+        self.vbox = ttk.Combobox(f, textvariable=self.voice, values=VOICES)
+        self.vbox.grid(row=r, column=1, sticky="ew", padx=6); r += 1
         ttk.Label(f, text="Speed %").grid(row=r, column=0, sticky="w", pady=3)
         ttk.Scale(f, from_=-50, to=100, variable=self.rate,
                   command=lambda v: self.rate.set(int(float(v)))).grid(row=r, column=1, sticky="ew", padx=6)
@@ -60,6 +60,7 @@ class App(tk.Tk):
         self.status = tk.StringVar(value="Choose a document to begin.")
         ttk.Label(f, textvariable=self.status).grid(row=r, column=0, columnspan=3, sticky="w", pady=4)
         self.after(100, self.poll)
+        threading.Thread(target=lambda: self.q.put(("voices", list_voices())), daemon=True).start()
 
     def pick_src(self) -> None:
         p = filedialog.askopenfilename(filetypes=[("Documents", "*.txt *.md *.html *.htm *.epub *.pdf"), ("All", "*")])
@@ -104,7 +105,7 @@ class App(tk.Tk):
 
             def prog(msg: str) -> None:
                 done, total = msg.split("]")[0].strip("[").split("/")
-                self.q.put(("progress", int(done), int(total)))
+                self.q.put(("progress", int(done), int(total), msg.split("] ", 1)[-1]))
 
             build(text, out, be, title=src.stem, progress=prog, split=self.split.get(),
                   cover=Path(self.cover.get()) if self.cover.get() else None)
@@ -116,9 +117,11 @@ class App(tk.Tk):
         try:
             while True:
                 m = self.q.get_nowait()
-                if m[0] == "progress":
+                if m[0] == "voices":
+                    self.vbox.configure(values=m[1])
+                elif m[0] == "progress":
                     self.bar.configure(maximum=m[2], value=m[1])
-                    self.status.set(f"Speaking… {m[1]} of {m[2]} parts")
+                    self.status.set(f"Speaking… {m[1]} of {m[2]} parts, {m[3]}")
                 else:
                     self.go.state(["!disabled"])
                     if m[0] == "done":
