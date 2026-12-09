@@ -1,8 +1,13 @@
 # audiobook
 
-## Click-and-run
+## Click-and-run (no installs)
 
-Download `audiobook.pyz` from the latest release and double-click it (or run `python audiobook.pyz` with no arguments). A window opens: choose a document, pick a voice and speed, press **Create audiobook**, then play it. Needs Python 3 and ffmpeg installed.
+1. Open the [latest release](https://github.com/Volatella/audiobook/releases/latest).
+2. Download the zip for your computer: `AudiobookMaker-Windows.zip`, `AudiobookMaker-macOS.zip` or `AudiobookMaker-Linux.zip`.
+3. Unzip and double-click **AudiobookMaker**. Choose a document, pick a voice, press **Create audiobook**.
+
+Everything (Python, ffmpeg) is bundled. The default voices need an internet connection.
+Windows SmartScreen / macOS Gatekeeper may warn because the app is unsigned: choose "More info → Run anyway" (Windows) or right-click → Open (macOS).
 
 ## Command line
 

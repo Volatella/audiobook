@@ -9,14 +9,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .ff import duration, ffmpeg
+
 from .text import chunk_text, split_chapters
 from .tts import Backend
-
-
-def duration(path: Path) -> float:
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                        "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
-    return float(r.stdout.strip())
 
 
 def fmt_eta(elapsed: float, done: int, total: int) -> str:
@@ -33,7 +29,7 @@ def _concat(files: list[Path], listing: Path, out: Path, meta: list[str],
             chapters: Path | None = None, cover: Path | None = None) -> None:
     listing.write_text("".join(f"file '{f.resolve()}'\n" for f in files))
     m4 = out.suffix.lower() in {".m4b", ".m4a"}
-    cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing)]
+    cmd = [ffmpeg(), "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing)]
     maps = ["-map", "0:a"]
     n = 1
     if chapters:
