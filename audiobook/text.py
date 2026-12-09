@@ -15,7 +15,9 @@ def load_document(path: str | Path) -> str:
     if ext == ".pdf":
         from pypdf import PdfReader  # optional dependency
 
-        return "\n\n".join(page.extract_text() or "" for page in PdfReader(str(p)).pages)
+        from .clean import strip_page_furniture
+
+        return strip_page_furniture([pg.extract_text() or "" for pg in PdfReader(str(p)).pages])
     if ext == ".epub":
         import zipfile
 
