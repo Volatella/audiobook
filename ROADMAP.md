@@ -7,3 +7,4 @@
 - [x] Phase 5: Desktop GUI (double-click `audiobook.pyz`, pick a document, press Create)
 - [x] Phase 6: Voice list command, per-chapter progress bar, ETA
 - [x] Phase 7: Standalone apps for Windows/macOS/Linux (bundled Python and ffmpeg)
+- [x] Phase 8: Offline system voices (Windows/macOS built-in, espeak on Linux) and voice preview button
